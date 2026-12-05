@@ -48,7 +48,25 @@ def manifest(checker, runner):
             "description": "The Python source file must contain fewer bytes than this limit.",
             "min": 1,
             "max": MAX_BYTE_LIMIT,
+            "example": 32,
         }}}},
+        "submissionMethods": {
+            "repository": {"source": "repository", "entrypoint": "verify", "fields": {}},
+        },
+        "presentation": {
+            "challenge": {"rules": {
+                "text": "The Python source must be strictly below the byte limit and match the expected stdout "
+                        "for every public test case.",
+                "docsPath": "README.md",
+            }},
+            "submissionMethods": {
+                "repository": {
+                    "label": "Submit a Python program",
+                    "instructions": "Commit solution.py at the root of a public GitHub repository and submit that commit.",
+                    "docsPath": "README.md",
+                },
+            },
+        },
         "groups": {"snapshot": group(512, 512), "run": group(256, 64), "judge": group(128, 64)},
         "entrypoints": {
             "check_challenge": {

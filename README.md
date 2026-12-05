@@ -21,6 +21,8 @@ The platform validates and fixes the suite before the first market opens. The ca
 
 Commit a regular file named `solution.py` at the root of a public GitHub repository and submit that commit. Every byte of the Git blob counts, including spaces, comments, line endings, and encoding markers. Other repository files are inaccessible to the program. For the sample challenge, one solution is `print(input()[::-1])`.
 
+In the platform submission form, use **Submit a Python program**. API clients can select the same repository submission method with `"method": "repository"`.
+
 Each case runs as a fresh Python process with the standard library, no network, its own stdin, and a two-second execution limit. Stdout must match the expected UTF-8 bytes exactly, including any final newline. The process must exit successfully. Stderr goes to the step log. The platform records the binary result when verification completes and can report an inconclusive run if infrastructure or quota prevents completion.
 
 ## Test and publish
