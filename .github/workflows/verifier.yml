@@ -1,0 +1,68 @@
+name: Code golf verifier
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: theproofnetwork/platform
+          path: platform
+          sparse-checkout: verifiers/tools
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap
+      - name: Build and unpack both images
+        run: |
+          for target in checker runner; do
+            docker build --platform linux/amd64 --target "$target" -t "golf-$target" .
+            container=$(docker create "golf-$target" true)
+            sudo mkdir -p "/srv/$target"
+            docker export "$container" | sudo tar -x -C "/srv/$target" --exclude='dev/*'
+            docker rm "$container"
+          done
+      - name: Run sandboxed verifier tests
+        run: |
+          sudo env PLATFORM_VERIFIER_TOOLS="$PWD/platform/verifiers/tools" \
+            CHECKER_ROOTFS=/srv/checker RUNNER_ROOTFS=/srv/runner \
+            python3 -m unittest discover -s tests -v
+
+  publish:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Push images and print the registration manifest
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"
+          digests=()
+          for target in checker runner; do
+            image="ghcr.io/${GITHUB_REPOSITORY}-$target:$GITHUB_SHA"
+            docker build --platform linux/amd64 --target "$target" -t "$image" .
+            docker push "$image"
+            digests+=("$(docker inspect --format '{{index .RepoDigests 0}}' "$image")")
+          done
+          python3 src/make_manifest.py "${digests[@]}" | tee manifest.json
+          {
+            echo '### Registration manifest'
+            echo '```json'
+            cat manifest.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
